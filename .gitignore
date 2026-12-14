@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# Android build
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+
+# APK 只保留 release 目录里的
+*.apk
+!release/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# build counter
+build_counter.json
+
+# share temp
+.trae-html-share-packages/

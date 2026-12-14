@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<title>抽取</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    -webkit-user-select: none;
+    padding-top: env(safe-area-inset-top, 0);
+  }
+
+  /* ---- 页面容器（通用） ---- */
+  .page { display: none; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; overflow: hidden; }
+  .page.active { display: flex; }
+
+  /* ============ 共用组件 ============ */
+  .count-btn {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 17px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0;
+  }
+  .count-btn:active { background: rgba(233,69,96,0.5); }
+  .count-btn.sm { width: 26px; height: 26px; font-size: 14px; }
+  .count-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .count-val { min-width: 26px; text-align: center; font-size: 16px; font-weight: bold; color: #ff6b6b; }
+  .switch {
+    position: relative; width: 44px; height: 24px;
+    background: rgba(255,255,255,0.15); border-radius: 12px;
+    cursor: pointer; transition: background 0.2s; flex-shrink: 0;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 20px; height: 20px; background: #fff; border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .switch.on { background: linear-gradient(135deg, #e94560, #ff6b6b); }
+  .switch.on::after { transform: translateX(20px); }
+
+  .section-title {
+    font-size: 11px; color: rgba(255,255,255,0.4);
+    padding: 6px 16px 4px; width: 100%; letter-spacing: 1px;
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .section-title button {
+    color: #ff6b6b; font-size: 11px; cursor: pointer; background: none; border: none;
+  }
+
+  /* ============ 骰子页 ============ */
+  #page-dice { overflow: hidden; }
+  .type-bar { display: flex; gap: 8px; padding: 8px 16px 4px; width: 100%; justify-content: center; flex-wrap: wrap; flex-shrink: 0; }
+  .type-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    color: #ccc; padding: 7px 13px; border-radius: 18px;
+    font-size: 13px; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .type-btn.active {
+    background: linear-gradient(135deg, #e94560, #ff6b6b); color: #fff; border-color: transparent;
+    box-shadow: 0 4px 15px rgba(233,69,96,0.4);
+  }
+  .type-btn:active { transform: scale(0.95); }
+  .row-bar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; width: 100%; justify-content: center; font-size: 13px; color: rgba(255,255,255,0.6); flex-shrink: 0; }
+  .custom-row { display: flex; align-items: center; gap: 6px; padding: 2px 16px 4px; width: 100%; justify-content: center; font-size: 13px; color: rgba(255,255,255,0.6); flex-shrink: 0; }
+  .custom-row input {
+    width: 46px; padding: 4px 2px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; color: #fff; font-size: 15px; text-align: center;
+  }
+  .custom-row span.dash { color: #aaa; font-size: 14px; margin: 0 2px; }
+  .range-group { display: flex; align-items: center; gap: 3px; }
+
+  .dice-area {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; padding: 4px 10px 0; flex: 1; min-height: 0;
+  }
+  .dice-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; padding: 8px; }
+  .dice {
+    background: linear-gradient(145deg, #f0f0f0, #d0d0d0); border-radius: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold; color: #1a1a2e;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.4), inset 0 -6px 14px rgba(0,0,0,0.15), inset 0 6px 14px rgba(255,255,255,0.8);
+    transition: transform 0.05s; cursor: pointer; flex-shrink: 0;
+  }
+  .dice[data-size="1"] { width: 200px; height: 200px; font-size: 85px; border-radius: 28px; }
+  .dice[data-size="2"] { width: 140px; height: 140px; font-size: 58px; border-radius: 22px; }
+  .dice[data-size="3"] { width: 115px; height: 115px; font-size: 48px; border-radius: 18px; }
+  .dice[data-size="4"] { width: 100px; height: 100px; font-size: 42px; border-radius: 16px; }
+  .dice[data-size="5"] { width: 88px; height: 88px; font-size: 36px; border-radius: 14px; }
+  .dice[data-size="6"] { width: 78px; height: 78px; font-size: 32px; border-radius: 12px; }
+  .dice[data-size="7"] { width: 70px; height: 70px; font-size: 28px; border-radius: 11px; }
+  .dice[data-size="8"] { width: 64px; height: 64px; font-size: 26px; border-radius: 10px; }
+  .dice[data-size="9"] { width: 58px; height: 58px; font-size: 24px; border-radius: 9px; }
+  .dice[data-size="10"] { width: 54px; height: 54px; font-size: 22px; border-radius: 9px; }
+  .dice.rolling { animation: roll 0.55s ease-out; }
+  @keyframes roll {
+    0% { transform: rotate(0deg) scale(1); } 25% { transform: rotate(180deg) scale(1.12); }
+    50% { transform: rotate(360deg) scale(0.92); } 75% { transform: rotate(540deg) scale(1.06); }
+    100% { transform: rotate(720deg) scale(1); }
+  }
+  .dice.bump { animation: bump 0.15s; }
+  @keyframes bump { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+  .total-row { margin-top: 10px; font-size: 18px; color: #ff6b6b; font-weight: bold; letter-spacing: 2px; min-height: 24px; }
+  .total-row .sum { font-size: 24px; margin-left: 6px; }
+  .tap-hint { margin-top: 6px; font-size: 12px; color: rgba(255,255,255,0.45); letter-spacing: 2px; }
+
+  .history { width: 100%; padding: 4px 16px 12px; flex-shrink: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0)); }
+  .lott-history { width: 100%; padding: 4px 16px 12px; flex-shrink: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0)); }
+  .history-list {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    max-height: 78px; overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    align-content: flex-start;
+  }
+  .history-item { background: rgba(255,255,255,0.08); padding: 4px 10px; border-radius: 12px; font-size: 13px; color: #ddd; }
+  .history-item .val { color: #ff6b6b; font-weight: bold; margin-right: 3px; }
+  .history-item .detail { color: rgba(255,255,255,0.4); font-size: 11px; margin-left: 3px; }
+
+  /* ============ 抽签页 ============ */
+  #page-lottery { overflow: hidden; }
+
+  /* 内部 segment 切换 */
+  .mode-switch {
+    flex-shrink: 0; margin: 8px 16px 4px;
+    display: flex; background: rgba(255,255,255,0.06);
+    border-radius: 18px; padding: 3px;
+  }
+  .mode-tab {
+    flex: 1; text-align: center; padding: 8px 0;
+    font-size: 13px; color: rgba(255,255,255,0.5);
+    border-radius: 15px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-tab.active {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff; font-weight: bold;
+    box-shadow: 0 2px 10px rgba(233,69,96,0.4);
+  }
+  .mode-tab:active { transform: scale(0.97); }
+
+  .lott-mode.active { display: flex !important; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .lott-mode { display: none; }
+  .lott-top { flex-shrink: 0; width: 100%; padding: 2px 16px 4px; display: flex; justify-content: center; }
+  .lott-add-btn {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    border: none; border-radius: 22px; color: #fff;
+    padding: 10px 24px; font-size: 14px; font-weight: bold; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(233,69,96,0.35); letter-spacing: 2px;
+  }
+  .lott-add-btn:active { transform: scale(0.96); }
+  .lott-add-btn.open { background: rgba(255,255,255,0.15); box-shadow: none; }
+
+  /* 中央结果区 */
+  .lott-center {
+    flex: 1; min-height: 0; width: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 10px 20px; gap: 12px; position: relative;
+  }
+  .lott-empty {
+    font-size: 14px; color: rgba(255,255,255,0.25); letter-spacing: 2px;
+  }
+  .lott-result-wrap {
+    display: flex; flex-direction: column; gap: 8px;
+    align-items: center; justify-content: center; width: 100%;
+  }
+  .lott-result-title { font-size: 12px; color: rgba(255,255,255,0.3); letter-spacing: 3px; }
+  .lott-result-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 100%; }
+  .lott-result-item {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff; padding: 12px 18px; border-radius: 22px;
+    font-size: 16px; font-weight: bold;
+    animation: resultPop 0.45s cubic-bezier(.2,.9,.3,1.3);
+    word-break: break-all;
+  }
+  @keyframes resultPop {
+    from { opacity: 0; transform: scale(0.3) translateY(20px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  /* ============ 抽签宝箱动画 ============ */
+  .lott-spinner {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px; padding: 10px;
+    position: relative;
+  }
+
+  /* 宝箱外壳 */
+  .treasure {
+    position: relative;
+    width: 160px; height: 120px;
+    filter: drop-shadow(0 15px 30px rgba(233,69,96,0.35));
+  }
+  .treasure-body {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 70px;
+    background: linear-gradient(180deg, #8a5a2b 0%, #5a3a1b 100%);
+    border-radius: 0 0 14px 14px;
+    border: 2px solid #3a2410;
+    border-top: none;
+  }
+  .treasure-body::before {
+    content: ''; position: absolute;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 30px; height: 22px;
+    background: linear-gradient(180deg, #f5d36b, #d4a840);
+    border-radius: 3px;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25);
+  }
+  /* 盖子 */
+  .treasure-lid {
+    position: absolute; top: 0; left: -4px; right: -4px;
+    height: 55px;
+    background: linear-gradient(180deg, #a06b34 0%, #6a4420 100%);
+    border-radius: 16px 16px 8px 8px;
+    border: 2px solid #3a2410;
+    transform-origin: center bottom;
+    transition: transform 0.4s cubic-bezier(.2,.9,.2,1);
+    z-index: 2;
+  }
+  /* 盖子上的金色横条 */
+  .treasure-lid::before {
+    content: ''; position: absolute;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 110%; height: 10px;
+    background: linear-gradient(180deg, #f5d36b, #c4982d);
+    border-radius: 3px;
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
+  }
+  /* 晃动阶段（开盖前） */
+  .treasure.shaking { animation: shake 0.35s ease-in-out 3; }
+  @keyframes shake {
+    0%,100% { transform: rotate(0deg); }
+    25% { transform: rotate(-6deg); }
+    75% { transform: rotate(6deg); }
+  }
+  /* 开盖 */
+  .treasure.open .treasure-lid {
+    transform: rotateX(-160deg) translateY(-10px);
+  }
+  /* 开盖闪光 */
+  .flash {
+    position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%) scale(0);
+    width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,230,130,0.9) 0%, rgba(255,180,80,0.5) 40%, rgba(255,107,107,0) 70%);
+    pointer-events: none; z-index: 5;
+  }
+  .treasure.open .flash {
+    animation: flashBurst 0.5s ease-out forwards;
+  }
+  @keyframes flashBurst {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+    40% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+  }
+  /* 宝箱里爆出的星星 */
+  .sparkle {
+    position: absolute; top: 45%; left: 50%;
+    font-size: 22px; color: #ffd76a;
+    opacity: 0; z-index: 6;
+    pointer-events: none;
+  }
+  .treasure.open .sparkle { animation: sparkleFly 0.7s ease-out forwards; }
+  .s1 { animation-delay: 0.05s !important; } .s2 { animation-delay: 0.12s !important; }
+  .s3 { animation-delay: 0.18s !important; } .s4 { animation-delay: 0.24s !important; }
+  .s5 { animation-delay: 0.30s !important; }
+  @keyframes sparkleFly {
+    0% { opacity: 0; transform: translate(-50%,-50%) scale(0.2); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.2); }
+  }
+
+  /* 结果入场动画（从宝箱里飞出） */
+  .lott-result-item.treasure-pop {
+    animation: fromChest 0.55s cubic-bezier(.2,.9,.2,1) both;
+  }
+  @keyframes fromChest {
+    0% { opacity: 0; transform: translateY(40px) scale(0.3); }
+    60% { transform: translateY(-8px) scale(1.1); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* 底部按钮 + 设置 */
+  .lott-bottom {
+    flex-shrink: 0; width: 100%;
+    padding: 4px 16px 6px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .lott-btn {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    border: none; border-radius: 14px; color: #fff;
+    font-size: 17px; font-weight: bold; letter-spacing: 4px;
+    cursor: pointer; box-shadow: 0 6px 22px rgba(233,69,96,0.35);
+    transition: transform 0.1s;
+  }
+  .lott-btn:active { transform: scale(0.97); }
+  .lott-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .lott-settings { display: flex; flex-direction: column; gap: 6px; }
+  .lott-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #ddd;
+  }
+
+  /* ============ 转盘抽奖页 ============ */
+  #page-wheel { overflow: hidden; }
+  .wheel-toolbar { flex-shrink: 0; padding: 10px 16px 4px; display: flex; gap: 6px; }
+  .wheel-center { flex: 1; display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 0 0 8px; }
+  .wheel-wrap {
+    flex-shrink: 0; margin: 24px auto 6px; position: relative;
+    width: min(300px, 75vw); height: min(300px, 75vw);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wheel-result {
+    text-align: center; margin-top: 4px; padding: 8px 12px; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(233,69,96,0.2), rgba(255,215,106,0.2));
+    border: 1px solid rgba(233,69,96,0.5);
+    border-radius: 12px;
+    color: #fff; font-size: 16px; font-weight: bold;
+    animation: cqxPop 0.4s ease;
+  }
+  #wheelSpinBtn { margin-top: auto; } /* 贴到底部 → 紧贴 history */
+  .wheel-pointer {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid #e94560;
+    filter: drop-shadow(0 3px 5px rgba(0,0,0,0.5));
+    z-index: 10;
+  }
+  .wheel-pointer::after {
+    content: ''; position: absolute; top: -32px; left: -6px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #e94560; box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+  }
+  .wheel-outer {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: linear-gradient(135deg, #5a4aa0, #3d2f6b);
+    padding: 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,255,255,0.15);
+  }
+  .wheel-disc {
+    width: 100%; height: 100%; border-radius: 50%;
+    position: relative; overflow: hidden;
+    transition: transform 4s cubic-bezier(0.12, 0.8, 0.2, 1);
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+  }
+  .wheel-sector {
+    position: absolute; top: 50%; left: 50%;
+    width: 50%; height: 50%;
+    transform-origin: 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+  .wheel-sector-label {
+    position: absolute; top: 50%; left: 0;
+    transform-origin: 0 0;
+    font-size: 11px; color: #fff; font-weight: bold;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 90px;
+    padding: 2px 4px;
+    line-height: 1;
+  }
+  .wheel-center-cap {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 20%; height: 20%; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffd76a, #b8860b);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5), inset 0 -3px 6px rgba(0,0,0,0.3);
+    z-index: 5;
+  }
+  .wheel-result {
+    text-align: center; margin-top: 8px; padding: 10px 16px;
+    background: linear-gradient(135deg, rgba(233,69,96,0.2), rgba(255,215,106,0.2));
+    border: 1px solid rgba(233,69,96,0.5);
+    border-radius: 12px;
+    color: #fff; font-size: 16px; font-weight: bold;
+    animation: cqxPop 0.4s ease;
+  }
+
+  /* 抽屉里的选项列表 */
+  .wheel-opt-list {
+    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 4px 0;
+  }
+  .wheel-opt-item {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+    background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 5px;
+    animation: cqxPop 0.2s ease;
+  }
+  .wheel-opt-color { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+  .wheel-opt-name { flex: 1; color: #fff; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wheel-opt-weight {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  .wheel-opt-weight button {
+    width: 26px; height: 26px; border-radius: 6px; border: none;
+    background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; cursor: pointer;
+  }
+  .wheel-opt-weight button:active { background: rgba(255,255,255,0.25); }
+  .wheel-opt-weight .w-val {
+    min-width: 24px; text-align: center; color: #ffd76a; font-weight: bold; font-size: 13px;
+  }
+  .wheel-opt-del {
+    width: 26px; height: 26px; border-radius: 6px; border: none;
+    background: rgba(233,69,96,0.15); color: #ff9b9b; font-size: 13px; cursor: pointer;
+  }
+  .wheel-opt-del:active { background: rgba(233,69,96,0.35); }
+
+  /* ============ 图片抽取页 ============ */
+  #page-image { overflow: hidden; }
+  .img-toolbar {
+    flex-shrink: 0; padding: 8px 16px 4px;
+    display: flex; gap: 6px;
+  }
+  .img-grid-wrap {
+    flex-shrink: 0; padding: 0 16px 4px; max-height: 110px; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .img-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  }
+  .img-grid-item {
+    position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden;
+    cursor: pointer; background: rgba(255,255,255,0.06);
+    animation: cqxPop 0.3s ease;
+  }
+  .img-grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .img-grid-item .rm-img {
+    position: absolute; top: 2px; right: 2px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(0,0,0,0.6); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .img-grid-item:active .rm-img { opacity: 1; }
+  .img-empty { text-align: center; padding: 16px 0; }
+
+  .img-center {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 6px 16px 4px; gap: 8px; min-height: 0;
+  }
+  .img-stage {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.04);
+    border-radius: 14px;
+    min-height: 240px; max-height: 320px;
+  }
+  .img-empty-hint {
+    color: rgba(255,255,255,0.35); font-size: 13px; text-align: center; padding: 20px;
+  }
+  .img-spinner {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+  }
+  .img-spinner-text { color: rgba(255,255,255,0.6); font-size: 14px; animation: breathe 0.8s ease-in-out infinite; }
+  .img-result {
+    max-width: 100%; max-height: 280px;
+    border-radius: 10px;
+    animation: imgIn 0.6s cubic-bezier(.2,1.3,.4,1);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+  @keyframes imgIn {
+    from { opacity: 0; transform: scale(0.7); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .img-result-title { display: none !important; }
+
+  /* 图片抽屉里的网格 */
+  .img-drawer-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 6px 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    flex: 1; min-height: 0; align-content: start;
+  }
+  .img-drawer-item {
+    position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden;
+    background: rgba(255,255,255,0.06);
+    animation: cqxPop 0.25s ease;
+  }
+  .img-drawer-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .img-drawer-item .rm {
+    position: absolute; top: 3px; right: 3px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(233,69,96,0.9); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; line-height: 1; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  }
+  .img-drawer-item:active .rm { transform: scale(1.15); }
+  .danger-btn {
+    background: rgba(233,69,96,0.15);
+    border: 1px solid rgba(233,69,96,0.4);
+    color: #ff9b9b; padding: 0 14px; border-radius: 8px;
+    font-size: 12px; cursor: pointer; height: 38px;
+  }
+  .danger-btn:active { background: rgba(233,69,96,0.3); }
+  .history-h-row {
+    display: flex; gap: 6px; overflow-x: auto; padding: 6px 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .history-h-row::-webkit-scrollbar { display: none; }
+  .history-h-row img {
+    width: 48px; height: 48px; object-fit: cover; border-radius: 6px;
+    flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* ============ 抽签下拉抽屉 ============ */
+  .drawer-mask {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.45);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 50;
+  }
+  .drawer-mask.show { opacity: 1; pointer-events: auto; }
+
+  .drawer {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: #1a1a2e;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 16px 14px;
+    transform: translateY(-100%);
+    transition: transform 0.28s cubic-bezier(.3,.9,.3,1);
+    z-index: 51;
+    max-height: 78vh;
+    display: flex; flex-direction: column;
+    padding-top: calc(10px + env(safe-area-inset-top, 0));
+  }
+  .drawer.show { transform: translateY(0); }
+
+  .drawer-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .drawer-header .title { font-size: 14px; font-weight: bold; letter-spacing: 2px; }
+  .drawer-header .close { font-size: 22px; color: rgba(255,255,255,0.5); cursor: pointer; padding: 2px 8px; }
+
+  .drawer-input-row {
+    display: flex; gap: 8px; margin-bottom: 10px;
+  }
+  .drawer-input-row input {
+    flex: 1; background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; color: #fff; font-size: 14px; padding: 10px 14px;
+  }
+  .drawer-input-row input::placeholder { color: rgba(255,255,255,0.35); }
+  .drawer-input-row button {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff; border: none; border-radius: 10px;
+    padding: 0 18px; font-size: 14px; font-weight: bold; cursor: pointer;
+  }
+  .drawer-input-row button:active { opacity: 0.8; }
+
+  .drawer-list-title {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: rgba(255,255,255,0.4);
+    margin-bottom: 6px; letter-spacing: 1px;
+  }
+  .drawer-list-title button {
+    background: none; border: none; color: rgba(255,255,255,0.5);
+    font-size: 11px; cursor: pointer;
+  }
+  .drawer-opt-list {
+    flex: 1; min-height: 100px; max-height: 40vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 5px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .drawer-opt-item {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 10px; padding: 9px 12px;
+    animation: popIn 0.15s ease-out;
+  }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+  .drawer-opt-item .idx { color: rgba(255,255,255,0.35); font-size: 12px; width: 22px; text-align: center; }
+  .drawer-opt-item .name { flex: 1; font-size: 14px; color: #eee; word-break: break-all; }
+  .drawer-opt-item .rm { color: rgba(255,255,255,0.3); font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .drawer-opt-item .rm:active { color: #ff6b6b; }
+  .drawer-empty { text-align: center; color: rgba(255,255,255,0.28); font-size: 13px; padding: 30px 0; }
+
+  /* 分组 Tab 栏 + 操作合并成一行 */
+  .group-row {
+    display: flex; gap: 6px; align-items: center;
+    padding-bottom: 4px;
+  }
+  .group-bar {
+    flex: 1; min-width: 0;
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 2px 0; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .group-bar::-webkit-scrollbar { display: none; }
+  .group-tab {
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #bbb; padding: 5px 11px; border-radius: 12px;
+    font-size: 12px; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .group-tab.active {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff; border-color: transparent;
+    box-shadow: 0 2px 8px rgba(233,69,96,0.4);
+  }
+  .group-tab:active { transform: scale(0.95); }
+
+  /* 分组操作按钮（统一尺寸） */
+  .group-row {
+    display: flex; gap: 6px; align-items: center;
+    padding-bottom: 4px;
+  }
+  .group-bar-actions {
+    display: flex; gap: 4px; flex-shrink: 0;
+  }
+  .group-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #ddd; padding: 6px 10px; border-radius: 8px;
+    font-size: 12px; cursor: pointer; line-height: 1;
+    height: 30px; display: inline-flex; align-items: center; justify-content: center;
+    white-space: nowrap;
+  }
+  .group-btn:active { transform: scale(0.95); }
+  .group-btn.danger { color: #ff9b9b; border-color: rgba(255,100,100,0.3); }
+  .group-btn.primary {
+    background: linear-gradient(135deg, #e94560, #ff6b6b);
+    color: #fff; border-color: transparent;
+  }
+
+  /* ============ 自定义弹窗（深色主题） ============ */
+  .cqx-mask {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 999;
+    display: flex; align-items: center; justify-content: center;
+    animation: cqxFadeIn 0.18s ease;
+  }
+  @keyframes cqxFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .cqx-dialog {
+    background: #22223a;
+    border-radius: 14px;
+    width: 82%; max-width: 340px;
+    color: #fff;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    overflow: hidden;
+    animation: cqxPop 0.22s cubic-bezier(.2,1.3,.4,1);
+  }
+  @keyframes cqxPop {
+    from { opacity: 0; transform: scale(0.9) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .cqx-dialog-body {
+    padding: 22px 20px 14px;
+    font-size: 14px; line-height: 1.55;
+    color: #e0e0e0;
+    word-break: break-all;
+    white-space: pre-wrap;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .cqx-dialog-title {
+    padding: 18px 20px 4px;
+    font-size: 15px; font-weight: bold;
+    color: #fff;
+  }
+  .cqx-dialog-input {
+    width: 100%; box-sizing: border-box;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    color: #fff; font-size: 14px;
+    padding: 10px 12px; margin-top: 12px;
+    outline: none;
+  }
+  .cqx-dialog-input:focus {
+    border-color: #e94560;
+    background: rgba(255,255,255,0.12);
+  }
+  .cqx-dialog-footer {
+    display: flex; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .cqx-dialog-btn {
+    flex: 1; padding: 14px 0;
+    background: transparent; border: none;
+    color: #aaa; font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .cqx-dialog-btn:active { background: rgba(255,255,255,0.08); }
+  .cqx-dialog-btn.ok {
+    color: #e94560; font-weight: bold;
+    border-left: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ============ 底部 Tab 栏 ============ */
+  .tab-bar {
+    display: flex; width: 100%;
+    background: rgba(0,0,0,0.35);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    flex-shrink: 0;
+  }
+  .tab-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 8px 0; cursor: pointer;
+    color: rgba(255,255,255,0.45); transition: color 0.2s;
+  }
+  .tab-item .icon { font-size: 24px; line-height: 1; margin-bottom: 3px; }
+  .tab-item .label { font-size: 11px; }
+  .tab-item.active { color: #ff6b6b; }
+  .tab-item:active { background: rgba(255,255,255,0.05); }
+
+  /* 支持开发者 - 底部 Tab 栏右侧 */
+  .support-btn {
+    position: static;
+    z-index: 999;
+    padding: 0 12px;
+    margin-right: 4px;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    color: #7fe8a3;
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background 0.15s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .support-btn:active { background: rgba(80, 220, 120, 0.15); border-radius: 8px; }
+  .support-btn svg { flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ 骰子页 ============ -->
+<!-- 注意：没有 page-inner，flex column 让 history 靠底 -->
+<div class="page active" id="page-dice">
+  <div class="type-bar" id="typeBar">
+    <button class="type-btn active" data-max="6">D6</button>
+    <button class="type-btn" data-max="10">D10</button>
+    <button class="type-btn" data-max="20">D20</button>
+    <button class="type-btn" data-max="100">D100</button>
+    <button class="type-btn" data-max="0">自定义</button>
+  </div>
+  <div class="custom-row" id="customRow" style="display:none;">
+    <span>范围</span>
+    <div class="range-group">
+      <button class="count-btn sm" data-target="min" data-delta="-1">−</button>
+      <input type="number" id="minInput" value="1">
+      <button class="count-btn sm" data-target="min" data-delta="1">+</button>
+    </div>
+    <span class="dash">~</span>
+    <div class="range-group">
+      <button class="count-btn sm" data-target="max" data-delta="-1">−</button>
+      <input type="number" id="maxInput" value="10">
+      <button class="count-btn sm" data-target="max" data-delta="1">+</button>
+    </div>
+  </div>
+  <div class="row-bar">
+    <label>数量</label>
+    <button class="count-btn" id="minusBtn">−</button>
+    <span class="count-val" id="countVal">1</span>
+    <button class="count-btn" id="plusBtn">+</button>
+    <label style="margin-left:18px;">总值</label>
+    <div class="switch on" id="totalSwitch"></div>
+  </div>
+  <div class="dice-area" id="diceArea">
+    <div class="dice-grid" id="diceGrid"><div class="dice" data-size="1">?</div></div>
+    <div class="total-row" id="totalRow"></div>
+    <div class="tap-hint">点击骰子 或 摇晃手机</div>
+  </div>
+  <div class="section-title"><span>历史记录</span><span class="right"><button id="diceClearBtn">清空</button></span></div>
+  <div class="history"><div class="history-list" id="historyList"></div></div>
+</div>
+
+<!-- ============ 抽签页 ============ -->
+<!-- 结构：顶部(添加按钮) | 中央大区域(结果+动画) | 底部(按钮+设置+历史) -->
+<div class="page" id="page-lottery">
+  <!-- 内部切换：文字抽 / 图片抽 -->
+  <div class="mode-switch">
+    <div class="mode-tab active" data-mode="text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M8 2h8v4l1 2H7l1-2V2z"/><path d="M9 8v10"/><path d="M12 8v13"/><path d="M15 8v10"/><path d="M6 21h12"/></svg>文字抽签</div>
+    <div class="mode-tab" data-mode="image"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>图片抽取</div>
+  </div>
+
+  <!-- ===== 文字抽签子页 ===== -->
+  <div class="lott-mode" data-mode="text">
+    <div class="lott-top">
+      <button class="lott-add-btn" id="lottAddBtn">＋ 添加 / 管理选项</button>
+    </div>
+
+    <!-- 中央 -->
+    <div class="lott-center">
+      <div class="lott-spinner" id="lottSpinner" style="display:none;">
+        <div class="treasure" id="treasure">
+          <div class="treasure-body"></div>
+          <div class="treasure-lid"></div>
+          <div class="flash"></div>
+          <div class="sparkle s1" style="--tx:-50px;--ty:-60px;">✨</div>
+          <div class="sparkle s2" style="--tx:50px;--ty:-70px;">⭐</div>
+          <div class="sparkle s3" style="--tx:-60px;--ty:-20px;">✨</div>
+          <div class="sparkle s4" style="--tx:60px;--ty:-25px;">⭐</div>
+          <div class="sparkle s5" style="--tx:0;--ty:-90px;">💫</div>
+        </div>
+      </div>
+      <div class="lott-result-wrap" id="lottResult"></div>
+      <div class="lott-empty" id="lottEmpty">点下方按钮开始抽取</div>
+    </div>
+
+    <!-- 底部 -->
+    <div class="lott-bottom">
+      <button class="lott-btn" id="lottBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>开始抽取</button>
+      <div class="lott-settings">
+        <div class="lott-row">
+          <span>抽取数量</span>
+          <div class="cnt" style="display:flex;align-items:center;gap:8px;">
+            <button class="count-btn sm" id="lottMinus">−</button>
+            <span class="count-val" id="lottCount" style="min-width:22px;">1</span>
+            <button class="count-btn sm" id="lottPlus">+</button>
+          </div>
+        </div>
+        <div class="lott-row">
+          <span>允许重复抽中</span>
+          <div class="switch on" id="repeatSwitch"></div>
+        </div>
+        <div class="lott-row" id="repeatRow">
+          <span>每项最多可抽中几次</span>
+          <div class="cnt" style="display:flex;align-items:center;gap:8px;">
+            <button class="count-btn sm" id="repeatMinus">−</button>
+            <span class="count-val" id="repeatCount" style="min-width:22px;">1</span>
+            <button class="count-btn sm" id="repeatPlus">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 图片抽取子页 ===== -->
+  <div class="lott-mode" data-mode="image">
+    <div class="lott-top">
+      <button class="lott-add-btn" id="imgOpenDrawerBtn">🖼️ 导入 / 管理图片</button>
+    </div>
+    <div class="lott-center">
+      <div class="img-stage" id="imgStage">
+        <div class="img-spinner" id="imgSpinner" style="display:none;">
+          <div class="treasure shaking" id="imgTreasure">
+            <div class="treasure-lid"></div>
+            <div class="treasure-body"></div>
+            <div class="treasure-lock"></div>
+            <div class="treasure-glow"></div>
+          </div>
+          <div style="color:rgba(255,255,255,0.6);font-size:13px;">抽取中...</div>
+        </div>
+        <img class="img-result" id="imgResult" style="display:none;" alt="抽取结果">
+        <div class="img-result-title" id="imgResultTitle" style="display:none;"></div>
+        <div class="img-empty-hint" id="imgEmptyHint">先去导入几张图片，再点下方按钮随机抽一张</div>
+      </div>
+    </div>
+    <div class="lott-bottom">
+      <button class="lott-btn" id="imgDrawBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>随机抽一张</button>
+    </div>
+  </div>
+
+  <!-- 共用历史记录 -->
+  <div class="section-title">
+    <span>历史记录</span>
+    <span class="right">
+      <button id="lottClearBtn">清空</button>
+      <button id="imgClearHistory" style="display:none;">清空</button>
+    </span>
+  </div>
+  <div class="history"><div class="history-list" id="lottHistoryList"></div></div>
+  <!-- 图片历史（横排缩略图，图片模式时显示） -->
+  <div class="history" id="imgHistoryRowWrap" style="display:none;">
+    <div class="history-h-row" id="imgHistoryList"></div>
+  </div>
+</div>
+
+<!-- ============ 抽屉（两个 page 共享，位置 fixed） ============ -->
+<div class="drawer-mask" id="drawerMask"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <span class="title">选项管理</span>
+    <span class="close" id="drawerClose">✕</span>
+  </div>
+
+  <!-- 分组 Tab 栏 + 操作（同一行） -->
+  <div class="group-row">
+    <div class="group-bar" id="groupBar"></div>
+    <div class="group-bar-actions">
+      <button class="group-btn" id="addGroupBtn" title="新建组">＋</button>
+      <button class="group-btn" id="renameGroupBtn" title="重命名">✎</button>
+      <button class="group-btn danger" id="delGroupBtn" title="删除组">🗑</button>
+    </div>
+  </div>
+  <!-- 分享 / 导入 -->
+  <div class="group-row" style="padding-bottom:2px;">
+    <button class="group-btn primary" id="exportBtn" style="flex:1;">📤 分享分组</button>
+    <button class="group-btn primary" id="importBtn" style="flex:1;">📥 导入分组</button>
+  </div>
+
+  <div class="drawer-input-row">
+    <input type="text" id="lotteryInput" placeholder="输入选项后点添加 / 回车" maxlength="30">
+    <button id="addOptBtn">添加</button>
+  </div>
+  <div class="drawer-list-title">
+    <span id="optTitle">全部选项（<span id="optCount">0</span>）</span>
+    <button id="clearOptBtn">清空本组</button>
+  </div>
+  <div class="drawer-opt-list" id="optList"></div>
+</div>
+
+<!-- ============ 图片抽取功能（已合并进抽签 tab，这里删掉独立页） ============ -->
+
+<!-- ============ 抽屉：图片管理 ============ -->
+<div class="drawer-mask" id="imgDrawerMask"></div>
+<div class="drawer" id="imgDrawer">
+  <div class="drawer-header">
+    <span class="title">图片管理（<span id="imgDrawerCount">0</span> 张）</span>
+    <span class="close" id="imgDrawerClose">✕</span>
+  </div>
+  <div class="drawer-input-row">
+    <button id="imgImportBtn" style="flex:1;">📷 导入图片（支持多选）</button>
+    <input type="file" id="imgFileInput" accept="image/*" multiple style="display:none;">
+    <button class="danger-btn" id="imgClearBtn">清空</button>
+  </div>
+  <div class="img-drawer-grid" id="imgDrawerGrid"></div>
+</div>
+
+<!-- ============ 转盘抽奖页 ============ -->
+<div class="page" id="page-wheel">
+  <div class="wheel-toolbar">
+    <button class="group-btn primary" id="wheelOpenDrawer">⚙️ 管理选项</button>
+  </div>
+
+  <div class="wheel-center">
+    <div class="wheel-wrap">
+      <div class="wheel-pointer"></div>
+      <div class="wheel-outer" id="wheelOuter">
+        <div class="wheel-disc" id="wheelDisc"></div>
+        <div class="wheel-center-cap"></div>
+      </div>
+    </div>
+
+    <div class="wheel-result" id="wheelResult" style="display:none;"></div>
+    <button class="lott-btn" id="wheelSpinBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.2" fill="currentColor" stroke="none"/><path d="M12 3v4M12 13v4M5 10h4M15 10h4M7 5l3 3M14 12l3 3M7 15l3-3M14 8l3-3"/><path d="M10 21h4"/></svg>开始旋转</button>
+  </div>
+
+  <div class="section-title"><span>历史记录</span><span class="right"><button id="wheelClearHistory">清空</button></span></div>
+  <div class="history"><div class="history-list" id="wheelHistoryList"></div></div>
+</div>
+
+<!-- ============ 抽屉：转盘管理 ============ -->
+<div class="drawer-mask" id="wheelDrawerMask"></div>
+<div class="drawer" id="wheelDrawer">
+  <div class="drawer-header">
+    <span class="title">转盘选项（<span id="wheelDrawerCount">0</span>）</span>
+    <span class="close" id="wheelDrawerClose">✕</span>
+  </div>
+  <div class="drawer-input-row" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+    <span style="font-size:12px;color:rgba(255,255,255,0.6);">权重模式</span>
+    <div class="switch on" id="wheelModeSwitch" style="position:static;"></div>
+    <span style="font-size:12px;color:rgba(255,255,255,0.6);">百分比模式</span>
+    <span id="wheelModeHint" style="margin-left:auto;font-size:11px;color:rgba(255,215,106,0.7);"></span>
+  </div>
+  <div class="drawer-input-row">
+    <input type="text" id="wheelNewName" placeholder="选项名称" maxlength="20">
+    <input type="number" id="wheelNewWeight" placeholder="值" min="1" max="999" value="1" style="width:70px;text-align:center;">
+    <button id="wheelAddBtn">添加</button>
+  </div>
+  <div class="wheel-opt-list" id="wheelOptList"></div>
+  <button class="danger-btn" id="wheelClearAll" style="width:100%;margin-top:8px;height:38px;">清空全部</button>
+</div>
+
+<!-- ============ Tab 栏 ============ -->
+<div class="tab-bar">
+  <div class="tab-item active" data-page="dice">
+    <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="label">骰子</div>
+  </div>
+  <div class="tab-item" data-page="lottery">
+    <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8v4l1 2H7l1-2V2z"/><path d="M9 8v10"/><path d="M12 8v13"/><path d="M15 8v10"/><path d="M6 21h12"/></svg></div><div class="label">抽签</div>
+  </div>
+  <div class="tab-item" data-page="wheel">
+    <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.2" fill="currentColor" stroke="none"/><path d="M12 3v4M12 13v4M5 10h4M15 10h4M7 5l3 3M14 12l3 3M7 15l3-3M14 8l3-3"/><path d="M10 21h4"/></svg></div><div class="label">转盘</div>
+  </div>
+  <button id="supportBtn" class="support-btn" title="支持开发者">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7fe8a3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 18h6"/>
+      <path d="M10 22h4"/>
+      <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>
+    </svg>
+    <div>支持</div>
+  </button>
+</div>
+
+<script>
+// ============ Tab 切换 ============
+const pages = { dice: document.getElementById('page-dice'), lottery: document.getElementById('page-lottery'), wheel: document.getElementById('page-wheel') };
+document.querySelectorAll('.tab-item').forEach(t => t.addEventListener('click', () => {
+  Object.values(pages).forEach(p => p.classList.remove('active'));
+  pages[t.dataset.page].classList.add('active');
+  document.querySelectorAll('.tab-item').forEach(x => x.classList.toggle('active', x === t));
+}));
+
+// ============ 支持开发者 → 赞助页 ============
+const SUPPORT_URL = 'support/index.html';
+document.getElementById('supportBtn').addEventListener('click', () => {
+  // 在 APP 内打开本地赞助页（含收款码图片）；浏览器里打开则自动 fallback
+  window.location.href = SUPPORT_URL;
+});
+
+// ============================================================
+// ============================================================
+// ============================================================
+// ====================== 转盘抽奖 逻辑 ======================
+// ============================================================
+const WHEEL_LS = 'chou_qu_wheel_v1';
+const WHEEL_COLORS = ['#e94560','#ffd76a','#7ec850','#6bb8ff','#ff9f43','#c792ea','#f78fb3','#48dbfb','#1dd1a1','#ffeaa7'];
+
+let wheelOpts = [];   // [{name, weight, color}]
+let wheelHistory = [];
+let wheelMode = 'weight'; // 'weight' | 'percent'
+
+function saveWheel() {
+  try { localStorage.setItem(WHEEL_LS, JSON.stringify({ wheelOpts, wheelHistory, wheelMode })); } catch(e) {}
+}
+function loadWheel() {
+  try {
+    const raw = localStorage.getItem(WHEEL_LS);
+    if (raw) {
+      const s = JSON.parse(raw);
+      wheelOpts = Array.isArray(s.wheelOpts) ? s.wheelOpts : [];
+      wheelHistory = Array.isArray(s.wheelHistory) ? s.wheelHistory : [];
+      wheelMode = s.wheelMode === 'percent' ? 'percent' : 'weight';
+    }
+  } catch(e) {}
+  if (wheelOpts.length === 0) {
+    wheelOpts = [
+      { name: '一等奖', weight: 10, color: WHEEL_COLORS[0] },
+      { name: '谢谢参与', weight: 50, color: WHEEL_COLORS[1] },
+      { name: '二等奖', weight: 20, color: WHEEL_COLORS[2] },
+      { name: '再来一次', weight: 10, color: WHEEL_COLORS[3] },
+      { name: '三等奖', weight: 7, color: WHEEL_COLORS[4] },
+      { name: '小礼品', weight: 3, color: WHEEL_COLORS[5] },
+    ];
+  }
+}
+loadWheel();
+normalizeColors();
+saveWheel();
+
+// --- 颜色分配：按 wheelOpts 顺序依次分配 WHEEL_COLORS，保证颜色和板块严格对齐 ---
+function normalizeColors() {
+  wheelOpts.forEach((o, i) => {
+    o.color = WHEEL_COLORS[i % WHEEL_COLORS.length];
+  });
+}
+
+// 切换模式时归一化权重到百分比（总和 100）
+function switchWheelMode(toMode) {
+  if (wheelMode === toMode) return;
+  if (toMode === 'percent') {
+    // 从权重 → 百分比：总和归 100
+    const total = wheelOpts.reduce((s, o) => s + o.weight, 0) || 1;
+    wheelOpts.forEach(o => {
+      o.weight = Math.max(1, Math.round((o.weight / total) * 100));
+    });
+    // 校正总和到 100（最大的那个微调）
+    const curTotal = wheelOpts.reduce((s, o) => s + o.weight, 0);
+    const diff = 100 - curTotal;
+    if (wheelOpts.length > 0) wheelOpts[0].weight += diff;
+  } else {
+    // 从百分比 → 权重：直接保留数字（10%→权重10，用户能理解）
+    // 但如果总权重刚好 100 或 1000，保持；否则 *10
+    const total = wheelOpts.reduce((s, o) => s + o.weight, 0);
+    if (total > 0 && total < 1000) {
+      wheelOpts.forEach(o => o.weight = Math.max(1, Math.round(o.weight)));
+    }
+  }
+  wheelMode = toMode;
+  saveWheel();
+}
+
+// --- 渲染转盘 ---
+// 统一用"视觉角度 v"：0° = 正上方，顺时针 0~360
+// CSS conic-gradient 原生 0° 是右边，所以用 from -90deg 把起点转到顶部
+const wheelDisc = document.getElementById('wheelDisc');
+let currentWheelRotation = 0;
+
+// 视觉角度 v → SVG/CSS 坐标 (x, y)，中心 (50,50)，半径 R
+function polar(v, R) {
+  const r = v * Math.PI / 180;
+  return { x: 50 + R * Math.sin(r), y: 50 - R * Math.cos(r) };
+}
+
+function renderWheel() {
+  normalizeColors();
+  wheelDisc.innerHTML = '';
+  wheelDisc.style.background = 'transparent';
+  if (wheelOpts.length === 0) {
+    wheelDisc.style.background = 'rgba(255,255,255,0.05)';
+    return;
+  }
+  const totalW = wheelOpts.reduce((s, o) => s + o.weight, 0);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+
+  // --- 全部画在同一个 SVG 里：扇形颜色 + 分割线 + 外圈 ---
+  let v = 0;
+  wheelOpts.forEach(o => {
+    const d = (o.weight / totalW) * 360;
+    const p1 = polar(v, 50);
+    const p2 = polar(v + d, 50);
+    const largeArc = d > 180 ? 1 : 0;
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d',
+      `M 50 50 L ${p1.x.toFixed(3)} ${p1.y.toFixed(3)} A 50 50 0 ${largeArc} 1 ${p2.x.toFixed(3)} ${p2.y.toFixed(3)} Z`);
+    path.setAttribute('fill', o.color);
+    svg.appendChild(path);
+    v += d;
+  });
+
+  // --- 分割线（复用 polar，与扇形边界绝对对齐） ---
+  let v2 = 0;
+  wheelOpts.forEach((o, i) => {
+    const { x, y } = polar(v2, 50);
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', '50'); line.setAttribute('y1', '50');
+    line.setAttribute('x2', x.toFixed(3)); line.setAttribute('y2', y.toFixed(3));
+    line.setAttribute('stroke', 'rgba(255,255,255,0.85)');
+    line.setAttribute('stroke-width', '0.8');
+    svg.appendChild(line);
+    v2 += (o.weight / totalW) * 360;
+  });
+
+  // --- 外圈 ---
+  const ring = document.createElementNS(svgNS, 'circle');
+  ring.setAttribute('cx', '50'); ring.setAttribute('cy', '50');
+  ring.setAttribute('r', '49.8');
+  ring.setAttribute('fill', 'none');
+  ring.setAttribute('stroke', 'rgba(255,255,255,0.3)');
+  ring.setAttribute('stroke-width', '0.4');
+  // --- 标签也画在 SVG 里：text-anchor=middle + dominant-baseline=middle 精确居中于扇形中心 ---
+  let v4 = 0;
+  const fontSizeSectors = wheelOpts.length > 12 ? 2.6 : (wheelOpts.length > 8 ? 3 : 3.6);
+  wheelOpts.forEach(o => {
+    const d = (o.weight / totalW) * 360;
+    const midV = v4 + d / 2;
+    const p = polar(midV, 32);
+
+    const text = document.createElementNS(svgNS, 'text');
+    text.setAttribute('x', p.x.toFixed(3));
+    text.setAttribute('y', p.y.toFixed(3));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'middle');
+    text.setAttribute('transform', `rotate(${midV} ${p.x.toFixed(3)} ${p.y.toFixed(3)})`);
+    text.setAttribute('fill', '#fff');
+    text.setAttribute('font-size', fontSizeSectors);
+    text.setAttribute('font-weight', 'bold');
+    text.setAttribute('style', 'paint-order: stroke; stroke: rgba(0,0,0,0.6); stroke-width: 0.15;');
+    text.setAttribute('pointer-events', 'none');
+
+    const displayName = o.name.length > 6 ? o.name.slice(0, 5) + '…' : o.name;
+    // 扇形太窄时截断
+    const maxChars = d < 15 ? 2 : (d < 25 ? 3 : (d < 45 ? 4 : 6));
+    text.textContent = displayName.length > maxChars ? displayName.slice(0, maxChars) : displayName;
+
+    svg.appendChild(text);
+    v4 += d;
+  });
+
+  wheelDisc.appendChild(svg);
+}
+
+// --- 抽屉逻辑 ---
+const wheelDrawer = document.getElementById('wheelDrawer');
+const wheelDrawerMask = document.getElementById('wheelDrawerMask');
+function openWheelDrawer() {
+  renderWheelOptList();
+  wheelDrawer.classList.add('show'); wheelDrawerMask.classList.add('show');
+}
+function closeWheelDrawer() {
+  wheelDrawer.classList.remove('show'); wheelDrawerMask.classList.remove('show');
+  renderWheel();
+}
+document.getElementById('wheelOpenDrawer').addEventListener('click', openWheelDrawer);
+document.getElementById('wheelDrawerClose').addEventListener('click', closeWheelDrawer);
+wheelDrawerMask.addEventListener('click', closeWheelDrawer);
+
+function renderWheelOptList() {
+  const list = document.getElementById('wheelOptList');
+  document.getElementById('wheelDrawerCount').textContent = wheelOpts.length;
+  const hint = document.getElementById('wheelModeHint');
+  const totalW = wheelOpts.reduce((s, o) => s + o.weight, 0) || 1;
+  if (wheelMode === 'percent') hint.textContent = `合计 ${totalW}%`;
+  else hint.textContent = `合计 ${totalW}`;
+  list.innerHTML = '';
+  wheelOpts.forEach((o, i) => {
+    const div = document.createElement('div');
+    div.className = 'wheel-opt-item';
+    const displayVal = wheelMode === 'percent' ? o.weight + '%' : o.weight;
+    div.innerHTML = `
+      <span class="wheel-opt-color" style="background:${o.color}"></span>
+      <span class="wheel-opt-name">${escapeHtml(o.name)}</span>
+      <div class="wheel-opt-weight">
+        <button data-act="dec" data-i="${i}">−</button>
+        <span class="w-val">${displayVal}</span>
+        <button data-act="inc" data-i="${i}">+</button>
+      </div>
+      <button class="wheel-opt-del" data-del="${i}">✕</button>
+    `;
+    list.appendChild(div);
+  });
+  // 绑定事件
+  list.querySelectorAll('button[data-act]').forEach(b => {
+    b.addEventListener('click', () => {
+      const i = +b.dataset.i;
+      if (b.dataset.act === 'inc') wheelOpts[i].weight++;
+      else wheelOpts[i].weight = Math.max(1, wheelOpts[i].weight - 1);
+      saveWheel(); renderWheelOptList();
+    });
+  });
+  list.querySelectorAll('button[data-del]').forEach(b => {
+    b.addEventListener('click', () => {
+      wheelOpts.splice(+b.dataset.del, 1);
+      normalizeColors(); saveWheel(); renderWheelOptList();
+    });
+  });
+}
+
+// 模式切换 switch
+const wheelModeSwitch = document.getElementById('wheelModeSwitch');
+function refreshModeSwitchUI() {
+  wheelModeSwitch.classList.toggle('on', wheelMode === 'weight');
+}
+wheelModeSwitch.addEventListener('click', () => {
+  const next = wheelMode === 'weight' ? 'percent' : 'weight';
+  switchWheelMode(next);
+  refreshModeSwitchUI();
+  renderWheelOptList();
+  renderWheel();
+});
+
+document.getElementById('wheelAddBtn').addEventListener('click', () => {
+  const nameInput = document.getElementById('wheelNewName');
+  const wInput = document.getElementById('wheelNewWeight');
+  const name = nameInput.value.trim();
+  if (!name) { nameInput.focus(); return; }
+  const weight = Math.max(1, Math.min(999, parseInt(wInput.value) || 1));
+  wheelOpts.push({ name, weight, color: WHEEL_COLORS[0] });
+  normalizeColors();
+  nameInput.value = ''; wInput.value = '1';
+  saveWheel(); renderWheelOptList();
+});
+document.getElementById('wheelNewName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('wheelAddBtn').click();
+});
+document.getElementById('wheelClearAll').addEventListener('click', async () => {
+  if (wheelOpts.length === 0) return;
+  if (!await cqxConfirm(`确定清空全部 ${wheelOpts.length} 个选项？`)) return;
+  wheelOpts = []; saveWheel(); renderWheelOptList();
+});
+
+// --- 旋转逻辑 ---
+let wheelSpinning = false;
+const wheelSpinBtn = document.getElementById('wheelSpinBtn');
+const wheelResult = document.getElementById('wheelResult');
+
+function weightedPick() {
+  const totalW = wheelOpts.reduce((s, o) => s + o.weight, 0);
+  let r = Math.random() * totalW;
+  for (let i = 0; i < wheelOpts.length; i++) {
+    r -= wheelOpts[i].weight;
+    if (r <= 0) return i;
+  }
+  return wheelOpts.length - 1;
+}
+
+wheelSpinBtn.addEventListener('click', () => {
+  if (wheelSpinning) return;
+  if (wheelOpts.length < 2) { cqxAlert('至少需要 2 个选项'); return; }
+  wheelSpinning = true; wheelSpinBtn.disabled = true; wheelResult.style.display = 'none';
+
+  const pickIdx = weightedPick();
+  const totalW = wheelOpts.reduce((s, o) => s + o.weight, 0);
+
+  // 计算扇形起点终点角度
+  let acc = 0;
+  let targetStart = 0, targetEnd = 0;
+  for (let i = 0; i < wheelOpts.length; i++) {
+    const a = (wheelOpts[i].weight / totalW) * 360;
+    if (i === pickIdx) { targetStart = acc; targetEnd = acc + a; break; }
+    acc += a;
+  }
+  // 视觉角度（0=顶部）
+  const targetMidV = (targetStart + targetEnd) / 2;
+
+  // 指针固定顶部（视觉 0°）。转盘顺时针转 X 度 → 原视觉 v 现在在 v+X
+  // 想让 targetMidV + X ≡ 0 (mod 360) → X = (360 - targetMidV) mod 360
+  const baseRot = currentWheelRotation;
+  const fullTurns = 5 + Math.floor(Math.random() * 3);
+  const finalAngle = fullTurns * 360 + ((360 - targetMidV) % 360);
+  currentWheelRotation = baseRot + finalAngle;
+
+  wheelDisc.style.transition = 'none';
+  wheelDisc.style.transform = `rotate(${baseRot}deg)`;
+  void wheelDisc.offsetWidth;
+  wheelDisc.style.transition = 'transform 4.2s cubic-bezier(0.12, 0.8, 0.2, 1)';
+  wheelDisc.style.transform = `rotate(${currentWheelRotation}deg)`;
+
+  setTimeout(() => {
+    const picked = wheelOpts[pickIdx];
+    wheelResult.textContent = `🎉 ${picked.name}`;
+    wheelResult.style.display = 'block';
+    wheelHistory.unshift({ name: picked.name, color: picked.color, time: Date.now() });
+    if (wheelHistory.length > 30) wheelHistory.pop();
+    saveWheel(); renderWheelHistory();
+    if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+    wheelSpinning = false; wheelSpinBtn.disabled = false;
+  }, 4300);
+});
+
+// --- 历史 ---
+const wheelHistoryList = document.getElementById('wheelHistoryList');
+function renderWheelHistory() {
+  wheelHistoryList.innerHTML = '';
+  if (wheelHistory.length === 0) {
+    wheelHistoryList.innerHTML = '<div style="color:rgba(255,255,255,0.3);font-size:12px;padding:8px 0;">还没有记录</div>';
+    return;
+  }
+  wheelHistory.forEach(h => {
+    const el = document.createElement('div'); el.className = 'history-item';
+    el.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${h.color};margin-right:6px;vertical-align:middle;"></span><span class="detail">${escapeHtml(h.name)}</span>`;
+    wheelHistoryList.appendChild(el);
+  });
+}
+document.getElementById('wheelClearHistory').addEventListener('click', () => {
+  wheelHistory = []; saveWheel(); renderWheelHistory();
+});
+
+// 初始渲染
+refreshModeSwitchUI();
+renderWheel();
+renderWheelHistory();
+// ============================================================
+let _audioCtx = null;
+function _ac() {
+  if (!_audioCtx) {
+    try { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  if (_audioCtx && _audioCtx.state === 'suspended') _audioCtx.resume();
+  return _audioCtx;
+}
+
+// 骰子：播放本地音效（30 个 wav 随机挑一个）
+let diceAudioCache = [];
+function preloadDiceAudio() {
+  for (let i = 1; i <= 29; i++) {
+    const a = new Audio('sounds/dice-' + i + '.wav');
+    a.preload = 'auto';
+    diceAudioCache.push(a);
+  }
+}
+preloadDiceAudio();
+
+function playDiceSound() {
+  if (diceAudioCache.length === 0) return;
+  // 随机挑一个
+  const idx = Math.floor(Math.random() * diceAudioCache.length);
+  const a = diceAudioCache[idx];
+  a.currentTime = 0;
+  a.volume = 0.9;
+  a.play().catch(() => {});
+}
+
+// 金光：上升 → 明亮 → 下落
+function playGoldSound() {
+  const ac = _ac(); if (!ac) return;
+  const now = ac.currentTime;
+
+  // 主音：频率 440 → 1760 → 660（像"叮——"的上扬+回落）
+  const o1 = ac.createOscillator();
+  o1.type = 'sine';
+  o1.frequency.setValueAtTime(440, now);
+  o1.frequency.exponentialRampToValueAtTime(1760, now + 0.65);
+  o1.frequency.exponentialRampToValueAtTime(660, now + 1.3);
+
+  // 泛音 1：二次谐波
+  const o2 = ac.createOscillator();
+  o2.type = 'triangle';
+  o2.frequency.setValueAtTime(880, now);
+  o2.frequency.exponentialRampToValueAtTime(3520, now + 0.65);
+  o2.frequency.exponentialRampToValueAtTime(1320, now + 1.3);
+
+  // 泛音 2：高频"金粉"感
+  const o3 = ac.createOscillator();
+  o3.type = 'sine';
+  o3.frequency.setValueAtTime(1320, now + 0.4);
+  o3.frequency.exponentialRampToValueAtTime(5280, now + 1.0);
+  o3.frequency.exponentialRampToValueAtTime(1000, now + 1.4);
+
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.35, now + 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+
+  o1.connect(g); o2.connect(g); o3.connect(g);
+  g.connect(ac.destination);
+  o1.start(now); o2.start(now); o3.start(now + 0.4);
+  o1.stop(now + 1.6); o2.stop(now + 1.6); o3.stop(now + 1.6);
+
+  // 结尾小铃铛
+  setTimeout(() => {
+    const t = ac.currentTime;
+    const bell = ac.createOscillator(); bell.type = 'sine';
+    bell.frequency.value = 1320;
+    const bg = ac.createGain();
+    bg.gain.setValueAtTime(0.0001, t);
+    bg.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    bell.connect(bg); bg.connect(ac.destination);
+    bell.start(t); bell.stop(t + 1.3);
+  }, 1400);
+}
+
+// ====================== 骰子 逻辑 =========================
+// ============================================================
+const typeBar = document.getElementById('typeBar');
+const customRow = document.getElementById('customRow');
+const minInput = document.getElementById('minInput');
+const maxInput = document.getElementById('maxInput');
+const countVal = document.getElementById('countVal');
+const plusBtn = document.getElementById('plusBtn');
+const minusBtn = document.getElementById('minusBtn');
+const diceGrid = document.getElementById('diceGrid');
+const totalRow = document.getElementById('totalRow');
+const totalSwitch = document.getElementById('totalSwitch');
+const historyList = document.getElementById('historyList');
+const diceClearBtn = document.getElementById('diceClearBtn');
+
+let currentMax = 6, currentMin = 1, currentLabel = 'D6';
+let diceCount = 1, showTotal = true, history = [], rolling = false;
+
+function renderDice() {
+  diceGrid.innerHTML = '';
+  for (let i = 0; i < diceCount; i++) {
+    const d = document.createElement('div');
+    d.className = 'dice'; d.dataset.size = diceCount; d.textContent = '?';
+    d.addEventListener('click', roll); diceGrid.appendChild(d);
+  }
+  totalRow.textContent = '';
+}
+plusBtn.addEventListener('click', () => { if (rolling || diceCount >= 10) return; diceCount++; countVal.textContent = diceCount; renderDice(); saveDice(); });
+minusBtn.addEventListener('click', () => { if (rolling || diceCount <= 1) return; diceCount--; countVal.textContent = diceCount; renderDice(); saveDice(); });
+totalSwitch.addEventListener('click', () => { showTotal = !showTotal; totalSwitch.classList.toggle('on', showTotal); if (!showTotal) totalRow.textContent = ''; saveDice(); });
+
+typeBar.addEventListener('click', e => {
+  const btn = e.target.closest('.type-btn'); if (!btn || rolling) return;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const max = parseInt(btn.dataset.max);
+  if (max === 0) { customRow.style.display = 'flex'; syncRange(); }
+  else { customRow.style.display = 'none'; currentMax = max; currentMin = 1; currentLabel = `D${max}`; }
+  renderDice(); saveDice();
+});
+
+customRow.querySelectorAll('.count-btn[data-target]').forEach(b => {
+  b.addEventListener('click', () => {
+    if (rolling) return;
+    const t = b.dataset.target, delta = parseInt(b.dataset.delta);
+    const inp = t === 'min' ? minInput : maxInput;
+    let v = parseInt(inp.value) || (t === 'min' ? 1 : 10); v += delta;
+    if (v < 0) v = 0;
+    if (t === 'max') { const lo = parseInt(minInput.value) || 1; if (v <= lo) v = lo + 1; }
+    else { const hi = parseInt(maxInput.value) || 10; if (v >= hi) v = hi - 1; }
+    inp.value = v; syncRange(); renderDice(); saveDice();
+  });
+});
+function syncRange() {
+  let lo = parseInt(minInput.value) || 1, hi = parseInt(maxInput.value) || 10;
+  if (lo > hi) { [lo, hi] = [hi, lo]; }
+  if (lo === hi) hi = lo + 1; if (lo < 0) lo = 0;
+  currentMin = lo; currentMax = hi; currentLabel = `${lo}~${hi}`;
+  minInput.value = lo; maxInput.value = hi;
+}
+[minInput, maxInput].forEach(inp => inp.addEventListener('change', () => { syncRange(); renderDice(); saveDice(); }));
+
+function roll() {
+  if (rolling) return;
+  rolling = true; playDiceSound();
+  const allDice = diceGrid.querySelectorAll('.dice');
+  allDice.forEach(d => { d.classList.remove('rolling', 'bump'); void d.offsetWidth; });
+  allDice.forEach((d, i) => {
+    setTimeout(() => {
+      d.classList.add('rolling');
+      let ticks = 0;
+      const flash = setInterval(() => { d.textContent = rand(currentMin, currentMax); ticks++; if (ticks > 10) clearInterval(flash); }, 50);
+      setTimeout(() => { clearInterval(flash); d.textContent = rand(currentMin, currentMax); d.classList.remove('rolling'); d.classList.add('bump'); }, 580);
+    }, i * 60);
+  });
+  setTimeout(() => {
+    const results = Array.from(allDice).map(d => parseInt(d.textContent));
+    const sum = results.reduce((a, b) => a + b, 0);
+    if (showTotal && diceCount > 1) totalRow.innerHTML = `<span>${results.join(' + ')} =</span><span class="sum">${sum}</span>`;
+    else totalRow.textContent = '';
+    history.unshift({ results, sum, count: diceCount, label: currentLabel, time: Date.now() });
+    if (history.length > 30) history.pop();
+    renderHistory();
+    if (navigator.vibrate) navigator.vibrate(50);
+    rolling = false;
+  }, allDice.length * 60 + 650);
+}
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function renderHistory() {
+  historyList.innerHTML = '';
+  history.forEach(h => {
+    const el = document.createElement('div'); el.className = 'history-item';
+    if (h.count > 1) el.innerHTML = `<span class="val">${h.sum}</span><span class="detail">(${h.results.join(',')}) ${h.count}×${h.label}</span>`;
+    else el.innerHTML = `<span class="val">${h.results[0]}</span><span class="typ">${h.label}</span>`;
+    historyList.appendChild(el);
+  });
+}
+diceClearBtn.addEventListener('click', () => { history = []; renderHistory(); });
+document.getElementById('diceArea').addEventListener('click', roll);
+
+// 摇晃检测
+let lastX = 0, lastY = 0, lastZ = 0, lastTime = 0;
+function handleMotion(e) {
+  const a = e.accelerationIncludingGravity || e.acceleration; if (!a) return;
+  const { x, y, z } = a; const now = Date.now();
+  if (now - lastTime < 100) return;
+  const diff = Math.abs(x - lastX) + Math.abs(y - lastY) + Math.abs(z - lastZ);
+  if (diff > 30 && now - lastTime > 400) { roll(); lastTime = now; }
+  lastX = x; lastY = y; lastZ = z;
+}
+if (window.DeviceMotionEvent) {
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    document.addEventListener('click', () => {
+      DeviceMotionEvent.requestPermission().then(s => { if (s === 'granted') window.addEventListener('devicemotion', handleMotion); }).catch(() => {});
+    }, { once: true });
+  } else { window.addEventListener('devicemotion', handleMotion); }
+}
+renderHistory();
+
+// ============================================================
+// ====================== 抽签 逻辑 =========================
+// ============================================================
+const drawer = document.getElementById('drawer');
+const drawerMask = document.getElementById('drawerMask');
+const lottAddBtn = document.getElementById('lottAddBtn');
+const drawerClose = document.getElementById('drawerClose');
+const optList = document.getElementById('optList');
+const optCount = document.getElementById('optCount');
+const lotteryInput = document.getElementById('lotteryInput');
+const addOptBtn = document.getElementById('addOptBtn');
+const clearOptBtn = document.getElementById('clearOptBtn');
+const lottPlus = document.getElementById('lottPlus');
+const lottMinus = document.getElementById('lottMinus');
+const lottCountEl = document.getElementById('lottCount');
+const repeatSwitch = document.getElementById('repeatSwitch');
+const repeatRow = document.getElementById('repeatRow');
+const repeatPlus = document.getElementById('repeatPlus');
+const repeatMinus = document.getElementById('repeatMinus');
+const repeatCountEl = document.getElementById('repeatCount');
+const lottBtn = document.getElementById('lottBtn');
+const lottResult = document.getElementById('lottResult');
+const lottSpinner = document.getElementById('lottSpinner');
+const lottEmpty = document.getElementById('lottEmpty');
+const lottHistoryList = document.getElementById('lottHistoryList');
+const lottClearBtn = document.getElementById('lottClearBtn');
+
+// ---- 持久化 ----
+const LS_DICE = 'chou_qu_dice_v1';
+const LS_LOTT = 'chou_qu_lott_v1';
+
+function saveDice() {
+  try {
+    localStorage.setItem(LS_DICE, JSON.stringify({
+      currentMax, currentMin, currentLabel, diceCount, showTotal
+    }));
+  } catch (e) {}
+}
+function loadDice() {
+  try {
+    const raw = localStorage.getItem(LS_DICE);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    currentMax = s.currentMax || 6; currentMin = s.currentMin || 1;
+    currentLabel = s.currentLabel || 'D6'; diceCount = s.diceCount || 1;
+    showTotal = s.showTotal !== false;
+
+    const maxes = [6, 10, 20, 100];
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    if (maxes.includes(currentMax) && currentMin === 1) {
+      document.querySelector(`.type-btn[data-max="${currentMax}"]`).classList.add('active');
+      customRow.style.display = 'none';
+    } else {
+      document.querySelector('.type-btn[data-max="0"]').classList.add('active');
+      customRow.style.display = 'flex';
+      minInput.value = currentMin; maxInput.value = currentMax;
+    }
+    countVal.textContent = diceCount;
+    totalSwitch.classList.toggle('on', showTotal);
+  } catch (e) {}
+}
+
+// ---- 分组数据模型 ----
+// groups: [{ id, name, items:[] }]
+// activeGroupIndex: number
+let groups = [];
+let activeGroupIndex = 0;
+let lottCount = 1, allowRepeat = true, maxRepeat = 1;
+let lottHistory = [], lottRolling = false;
+
+// 便捷：当前激活组的选项
+function curOpts() {
+  const g = groups[activeGroupIndex];
+  return g ? g.items : [];
+}
+
+function saveLott() {
+  try {
+    localStorage.setItem(LS_LOTT, JSON.stringify({ groups, activeGroupIndex, lottCount, allowRepeat, maxRepeat }));
+  } catch (e) {}
+}
+function loadLott() {
+  try {
+    const raw = localStorage.getItem(LS_LOTT);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s.groups && Array.isArray(s.groups)) {
+        groups = s.groups;
+        activeGroupIndex = Math.min(s.activeGroupIndex || 0, groups.length - 1);
+      }
+      lottCount = s.lottCount || 1;
+      allowRepeat = s.allowRepeat !== false;
+      maxRepeat = s.maxRepeat || 1;
+    }
+  } catch (e) {}
+  // 首次启动 → 建默认组
+  if (groups.length === 0) {
+    groups = [
+      { id: 1, name: '食物', items: ['火锅', '烧烤', '炒菜', '拉面', '汉堡', '寿司'] },
+      { id: 2, name: '玩乐', items: ['看电影', '打游戏', '逛街', '去公园', '运动'] },
+      { id: 3, name: '其它', items: [] }
+    ];
+    activeGroupIndex = 0;
+  }
+  lottCountEl.textContent = lottCount;
+  repeatSwitch.classList.toggle('on', allowRepeat);
+  repeatCountEl.textContent = maxRepeat;
+}
+
+loadDice();
+loadLott();
+
+// ============================================================
+// ===================== 自定义弹窗函数 ======================
+// ============================================================
+function cqxAlert(msg, title) {
+  return new Promise(resolve => {
+    const mask = document.createElement('div'); mask.className = 'cqx-mask';
+    const dlg = document.createElement('div'); dlg.className = 'cqx-dialog';
+    let body = '';
+    if (title) body += `<div class="cqx-dialog-title">${escapeHtml(title)}</div>`;
+    body += `<div class="cqx-dialog-body">${escapeHtml(msg)}</div>`;
+    body += `<div class="cqx-dialog-footer"><button class="cqx-dialog-btn ok">好的</button></div>`;
+    dlg.innerHTML = body;
+    mask.appendChild(dlg); document.body.appendChild(mask);
+    dlg.querySelector('.ok').onclick = () => { document.body.removeChild(mask); resolve(); };
+  });
+}
+function cqxConfirm(msg, title) {
+  return new Promise(resolve => {
+    const mask = document.createElement('div'); mask.className = 'cqx-mask';
+    const dlg = document.createElement('div'); dlg.className = 'cqx-dialog';
+    let body = '';
+    if (title) body += `<div class="cqx-dialog-title">${escapeHtml(title)}</div>`;
+    body += `<div class="cqx-dialog-body">${escapeHtml(msg)}</div>`;
+    body += `<div class="cqx-dialog-footer">
+      <button class="cqx-dialog-btn cancel">取消</button>
+      <button class="cqx-dialog-btn ok">确定</button>
+    </div>`;
+    dlg.innerHTML = body;
+    mask.appendChild(dlg); document.body.appendChild(mask);
+    const close = (v) => { document.body.removeChild(mask); resolve(v); };
+    dlg.querySelector('.cancel').onclick = () => close(false);
+    dlg.querySelector('.ok').onclick = () => close(true);
+  });
+}
+function cqxPrompt(msg, defVal, title) {
+  return new Promise(resolve => {
+    const mask = document.createElement('div'); mask.className = 'cqx-mask';
+    const dlg = document.createElement('div'); dlg.className = 'cqx-dialog';
+    let body = '';
+    if (title) body += `<div class="cqx-dialog-title">${escapeHtml(title)}</div>`;
+    body += `<div class="cqx-dialog-body">${escapeHtml(msg)}
+      <input class="cqx-dialog-input" type="text" id="cqxInput" value="${escapeHtml(defVal || '')}" autofocus>
+    </div>`;
+    body += `<div class="cqx-dialog-footer">
+      <button class="cqx-dialog-btn cancel">取消</button>
+      <button class="cqx-dialog-btn ok">确定</button>
+    </div>`;
+    dlg.innerHTML = body;
+    mask.appendChild(dlg); document.body.appendChild(mask);
+    const inp = dlg.querySelector('#cqxInput');
+    setTimeout(() => inp.focus(), 50);
+    const close = (v) => { document.body.removeChild(mask); resolve(v); };
+    dlg.querySelector('.cancel').onclick = () => close(null);
+    dlg.querySelector('.ok').onclick = () => close(inp.value);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') close(inp.value); });
+  });
+}
+// 覆盖原生方法（避免任何地方误用）
+window.alert = (m, t) => cqxAlert(m, t);
+window.confirm = async (m, t) => await cqxConfirm(m, t);
+window.prompt = async (m, d, t) => await cqxPrompt(m, d, t);
+
+renderDice();
+
+// ---- 抽屉开关 ----
+function openDrawer() {
+  drawer.classList.add('show');
+  drawerMask.classList.add('show');
+  lottAddBtn.classList.add('open');
+  setTimeout(() => lotteryInput.focus(), 100);
+  renderGroupBar();
+  renderOpts();
+}
+function closeDrawer() {
+  drawer.classList.remove('show');
+  drawerMask.classList.remove('show');
+  lottAddBtn.classList.remove('open');
+}
+lottAddBtn.addEventListener('click', openDrawer);
+drawerClose.addEventListener('click', closeDrawer);
+drawerMask.addEventListener('click', closeDrawer);
+
+// ---- 分组 Tab 栏 ----
+const groupBar = document.getElementById('groupBar');
+const optTitle = document.getElementById('optTitle');
+const addGroupBtn = document.getElementById('addGroupBtn');
+const renameGroupBtn = document.getElementById('renameGroupBtn');
+const delGroupBtn = document.getElementById('delGroupBtn');
+
+function renderGroupBar() {
+  groupBar.innerHTML = '';
+  groups.forEach((g, i) => {
+    const t = document.createElement('div');
+    t.className = 'group-tab' + (i === activeGroupIndex ? ' active' : '');
+    t.textContent = `${g.name} (${g.items.length})`;
+    t.addEventListener('click', () => {
+      if (activeGroupIndex === i) return;
+      activeGroupIndex = i;
+      renderGroupBar();
+      renderOpts();
+      clampCounts();
+      saveLott();
+    });
+    groupBar.appendChild(t);
+  });
+  optTitle.innerHTML = `「${escapeHtml(groups[activeGroupIndex]?.name || '')}」选项（<span id="optCount">${curOpts().length}</span>）`;
+}
+
+addGroupBtn.addEventListener('click', async () => {
+  const name = await prompt('输入新分组名称：');
+  if (!name || !name.trim()) return;
+  const g = { id: Date.now(), name: name.trim().slice(0, 12), items: [] };
+  groups.push(g);
+  activeGroupIndex = groups.length - 1;
+  renderGroupBar(); renderOpts(); clampCounts(); saveLott();
+});
+renameGroupBtn.addEventListener('click', async () => {
+  if (groups.length === 0) return;
+  const g = groups[activeGroupIndex];
+  const name = await prompt('重命名分组：', g.name);
+  if (!name || !name.trim()) return;
+  g.name = name.trim().slice(0, 12);
+  renderGroupBar(); saveLott();
+});
+delGroupBtn.addEventListener('click', async () => {
+  if (groups.length <= 1) { alert('至少保留一个分组'); return; }
+  const g = groups[activeGroupIndex];
+  if (!await confirm(`确定删除「${g.name}」分组？里面 ${g.items.length} 个选项也会一起删掉。`)) return;
+  groups.splice(activeGroupIndex, 1);
+  if (activeGroupIndex >= groups.length) activeGroupIndex = groups.length - 1;
+  renderGroupBar(); renderOpts(); clampCounts(); saveLott();
+});
+
+// ---- 分享 / 导入 ----
+const EXPORT_PREFIX = 'CQX1:';
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+
+function encodeGroups() {
+  // 只存 name + items，忽略 id（重建时会自动生成）
+  const data = {
+    v: 1,
+    g: groups.map(g => ({ n: g.name, i: g.items }))
+  };
+  // UTF-8 安全的 base64
+  const json = JSON.stringify(data);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return EXPORT_PREFIX + b64;
+}
+function decodeGroups(code) {
+  if (!code.startsWith(EXPORT_PREFIX)) throw new Error('代码格式不对');
+  const b64 = code.slice(EXPORT_PREFIX.length).trim();
+  const json = decodeURIComponent(escape(atob(b64)));
+  const data = JSON.parse(json);
+  if (!data.g || !Array.isArray(data.g)) throw new Error('代码损坏');
+  return data.g.map((g, idx) => ({
+    id: Date.now() + idx,
+    name: String(g.n || '分组').slice(0, 12),
+    items: Array.isArray(g.i) ? g.i.map(x => String(x).slice(0, 30)) : []
+  }));
+}
+
+exportBtn.addEventListener('click', async () => {
+  if (groups.length === 0) { alert('还没有分组可以分享'); return; }
+  const code = encodeGroups();
+  try {
+    await navigator.clipboard.writeText(code);
+    alert('代码已复制到剪贴板！\n\n发给朋友，让他点「📥 导入分组」粘贴就行。\n\n代码：\n' + code);
+  } catch (e) {
+    await prompt('复制下面这段代码发给朋友：', code);
+  }
+});
+importBtn.addEventListener('click', async () => {
+  const code = await prompt('粘贴朋友发给你的代码：');
+  if (!code || !code.trim()) return;
+  try {
+    const newGroups = decodeGroups(code.trim());
+    if (newGroups.length === 0) { alert('代码里没东西'); return; }
+
+    // 弹窗让用户勾选要导入哪些组
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999;display:flex;align-items:center;justify-content:center;';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'background:#1a1a2e;color:#fff;border-radius:14px;padding:20px;max-width:85vw;width:320px;max-height:70vh;overflow-y:auto;';
+    panel.innerHTML = `<div style="font-weight:bold;font-size:15px;margin-bottom:12px;">选择要导入的分组</div>`;
+    newGroups.forEach((g, i) => {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer;';
+      row.innerHTML = `<input type="checkbox" checked data-idx="${i}" style="accent-color:#e94560;width:18px;height:18px;"><span style="font-size:14px;">${escapeHtml(g.name)}</span><span style="color:#888;font-size:12px;margin-left:auto;">${g.items.length} 项</span>`;
+      panel.appendChild(row);
+    });
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:10px;margin-top:16px;';
+    const confirmBtn = document.createElement('button');
+    confirmBtn.textContent = '导入选中';
+    confirmBtn.style.cssText = 'flex:1;background:linear-gradient(135deg,#e94560,#ff6b6b);color:#fff;border:none;padding:10px;border-radius:8px;font-size:14px;';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.textContent = '取消';
+    cancelBtn.style.cssText = 'flex:1;background:rgba(255,255,255,0.1);color:#fff;border:none;padding:10px;border-radius:8px;font-size:14px;';
+    btns.appendChild(confirmBtn); btns.appendChild(cancelBtn);
+    panel.appendChild(btns);
+    mask.appendChild(panel);
+    document.body.appendChild(mask);
+
+    confirmBtn.addEventListener('click', () => {
+      const picked = [];
+      panel.querySelectorAll('input[type=checkbox]').forEach(cb => {
+        if (cb.checked) picked.push(newGroups[parseInt(cb.dataset.idx)]);
+      });
+      document.body.removeChild(mask);
+      if (picked.length === 0) { alert('一个都没选～'); return; }
+
+      picked.forEach(ng => {
+        const existing = groups.find(g => g.name === ng.name);
+        if (existing) {
+          ng.items.forEach(item => { if (!existing.items.includes(item)) existing.items.push(item); });
+        } else {
+          groups.push(ng);
+        }
+      });
+      renderGroupBar(); renderOpts(); clampCounts(); saveLott();
+      alert(`导入成功！已合并 ${picked.length} 个分组。`);
+    });
+    cancelBtn.addEventListener('click', () => document.body.removeChild(mask));
+    mask.addEventListener('click', e => { if (e.target === mask) document.body.removeChild(mask); });
+  } catch (e) {
+    alert('导入失败：' + e.message + '\n\n请确认代码完整，开头应该是 CQX1:');
+  }
+});
+
+// ---- 选项列表渲染 ----
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function renderOpts() {
+  if (!groups[activeGroupIndex]) return;
+  const options = curOpts();
+  // 同步更新 optCount（optTitle 里有个 span#optCount）
+  const cnt = document.getElementById('optCount');
+  if (cnt) cnt.textContent = options.length;
+  optList.innerHTML = '';
+  if (options.length === 0) {
+    optList.innerHTML = '<div class="drawer-empty">这个分组还没选项，上面添加几个吧～</div>';
+    return;
+  }
+  options.forEach((name, idx) => {
+    const item = document.createElement('div');
+    item.className = 'drawer-opt-item';
+    item.innerHTML = `<span class="idx">${idx + 1}</span><span class="name">${escapeHtml(name)}</span><span class="rm">✕</span>`;
+    item.querySelector('.rm').addEventListener('click', () => {
+      groups[activeGroupIndex].items.splice(idx, 1);
+      renderOpts(); renderGroupBar(); clampCounts(); saveLott();
+    });
+    optList.appendChild(item);
+  });
+}
+
+// ---- 添加选项 ----
+function addOption() {
+  const val = lotteryInput.value.trim();
+  if (!val) return;
+  const opts = curOpts();
+  if (opts.includes(val)) { lotteryInput.value = ''; lotteryInput.focus(); return; }
+  groups[activeGroupIndex].items.push(val);
+  lotteryInput.value = '';
+  renderOpts(); renderGroupBar(); clampCounts(); saveLott();
+}
+addOptBtn.addEventListener('click', addOption);
+lotteryInput.addEventListener('keydown', e => { if (e.key === 'Enter') addOption(); });
+clearOptBtn.addEventListener('click', async () => {
+  if (curOpts().length === 0) return;
+  if (!await confirm(`确定清空「${groups[activeGroupIndex].name}」分组的全部选项？`)) return;
+  groups[activeGroupIndex].items = [];
+  renderOpts(); renderGroupBar(); clampCounts(); saveLott();
+});
+
+// ---- 数量边界 ----
+function clampCounts() {
+  const opts = curOpts();
+  const maxP = allowRepeat ? opts.length * maxRepeat : opts.length;
+  if (lottCount > maxP) lottCount = Math.max(1, maxP);
+  if (lottCount < 1) lottCount = 1;
+  lottCountEl.textContent = lottCount;
+  repeatRow.style.display = allowRepeat ? '' : 'none';
+}
+lottPlus.addEventListener('click', () => {
+  const opts = curOpts();
+  const maxP = allowRepeat ? opts.length * maxRepeat : opts.length;
+  if (lottCount < maxP && lottCount < 50) { lottCount++; lottCountEl.textContent = lottCount; saveLott(); }
+});
+lottMinus.addEventListener('click', () => { if (lottCount > 1) { lottCount--; lottCountEl.textContent = lottCount; saveLott(); } });
+repeatSwitch.addEventListener('click', () => { allowRepeat = !allowRepeat; repeatSwitch.classList.toggle('on', allowRepeat); clampCounts(); saveLott(); });
+repeatPlus.addEventListener('click', () => { if (maxRepeat < 10) { maxRepeat++; repeatCountEl.textContent = maxRepeat; clampCounts(); saveLott(); } });
+repeatMinus.addEventListener('click', () => { if (maxRepeat > 1) { maxRepeat--; repeatCountEl.textContent = maxRepeat; clampCounts(); saveLott(); } });
+
+// ---- 抽取 ----
+function draw() {
+  if (lottRolling) return;
+  const options = curOpts();
+  if (options.length === 0) { closeDrawer(); openDrawer(); setTimeout(() => alert('先加点选项吧～'), 300); return; }
+  if (lottCount < 1) return;
+  lottRolling = true; lottBtn.disabled = true;
+
+  const treasure = document.getElementById('treasure');
+  treasure.classList.remove('open', 'shaking');
+  void treasure.offsetWidth;
+  treasure.classList.add('shaking');
+  playGoldSound();
+
+  lottSpinner.style.display = 'flex';
+  lottResult.style.display = 'none';
+  lottEmpty.style.display = 'none';
+
+  const pool = [];
+  if (allowRepeat) {
+    for (let i = 0; i < options.length; i++)
+      for (let j = 0; j < maxRepeat; j++) pool.push(i);
+  } else {
+    for (let i = 0; i < options.length; i++) pool.push(i);
+  }
+  const picks = [];
+  for (let t = 0; t < lottCount && pool.length > 0; t++) {
+    const r = Math.floor(Math.random() * pool.length);
+    picks.push(pool[r]); pool.splice(r, 1);
+  }
+
+  setTimeout(() => {
+    treasure.classList.remove('shaking');
+    treasure.classList.add('open');
+  }, 1050);
+
+  setTimeout(() => {
+    lottSpinner.style.display = 'none';
+    lottResult.style.display = 'flex';
+
+    // 按选项去重，合并重复次数
+    const counts = {};
+    const order = [];
+    picks.forEach(i => {
+      if (!counts[i]) order.push(i);
+      counts[i] = (counts[i] || 0) + 1;
+    });
+    const html = order.map((i, idx) => {
+      const times = counts[i];
+      return `<span class="lott-result-item treasure-pop" style="animation-delay:${idx * 0.12}s;">${escapeHtml(options[i])}${times > 1 ? ` ×${times}` : ''}</span>`;
+    }).join('');
+    const groupName = groups[activeGroupIndex]?.name || '';
+    lottResult.innerHTML = `<div class="lott-result-title">${groupName} · 结果</div><div class="lott-result-list">${html}</div>`;
+
+    // 历史也合并重复
+    const histNames = order.map(i => counts[i] > 1 ? `${options[i]}×${counts[i]}` : options[i]);
+    lottHistory.unshift({ names: histNames, group: groupName, n: lottCount, time: Date.now() });
+    if (lottHistory.length > 30) lottHistory.pop();
+    renderLottHistory();
+    if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+    lottBtn.disabled = false; lottRolling = false;
+  }, 1550);
+}
+lottBtn.addEventListener('click', draw);
+
+function renderLottHistory() {
+  lottHistoryList.innerHTML = '';
+  lottHistory.forEach(h => {
+    const el = document.createElement('div'); el.className = 'history-item';
+    const groupTag = h.group ? `<span style="color:#ffd76a;font-size:10px;">${escapeHtml(h.group)}</span> ` : '';
+    el.innerHTML = `<span class="val">${h.n}</span>${groupTag}<span class="detail">${h.names.join('、')}</span>`;
+    lottHistoryList.appendChild(el);
+  });
+}
+lottClearBtn.addEventListener('click', () => { lottHistory = []; renderLottHistory(); });
+
+// 初始渲染
+renderGroupBar();
+renderOpts();
+renderLottHistory();
+clampCounts();
+
+// ============================================================
+// ====================== 图片抽取 逻辑 =====================
+// ============================================================
+const IMG_LS = 'chou_qu_img_v1';
+let imgMeta = [];         // [{ id, name, thumbKey }]  存在 localStorage
+let imgHistory = [];      // [{ id, name, thumbKey, time }]
+
+// --- IndexedDB 封装（存 Blob） ---
+const IDB_NAME = 'CQX_IMG', IDB_STORE = 'thumbs';
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbPut(key, blob) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(blob, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const r = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(key);
+    r.onsuccess = () => resolve(r.result || null);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbDelete(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbClear() {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// --- Canvas 压缩图片 ---
+async function compressImage(file, maxSize = 800) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > height && width > maxSize) { height = Math.round(height * maxSize / width); width = maxSize; }
+      else if (height > maxSize) { width = Math.round(width * maxSize / height); height = maxSize; }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob 失败')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片加载失败')); };
+    img.src = url;
+  });
+}
+
+// --- 持久化 ---
+function saveImgMeta() {
+  try { localStorage.setItem(IMG_LS, JSON.stringify({ imgMeta, imgHistory })); } catch (e) {}
+}
+function loadImgMeta() {
+  try {
+    const raw = localStorage.getItem(IMG_LS);
+    if (raw) {
+      const s = JSON.parse(raw);
+      imgMeta = Array.isArray(s.imgMeta) ? s.imgMeta : [];
+      imgHistory = Array.isArray(s.imgHistory) ? s.imgHistory : [];
+    }
+  } catch (e) {}
+}
+loadImgMeta();
+
+// --- 渲染图片网格（抽屉里） ---
+const imgDrawer = document.getElementById('imgDrawer');
+const imgDrawerMask = document.getElementById('imgDrawerMask');
+const imgDrawerClose = document.getElementById('imgDrawerClose');
+const imgDrawerGrid = document.getElementById('imgDrawerGrid');
+const imgDrawerCount = document.getElementById('imgDrawerCount');
+
+function openImgDrawer() {
+  renderImgGrid();
+  renderImgHistory();
+  imgDrawer.classList.add('show');
+  imgDrawerMask.classList.add('show');
+}
+function closeImgDrawer() {
+  imgDrawer.classList.remove('show');
+  imgDrawerMask.classList.remove('show');
+}
+document.getElementById('imgOpenDrawerBtn').addEventListener('click', openImgDrawer);
+imgDrawerClose.addEventListener('click', closeImgDrawer);
+imgDrawerMask.addEventListener('click', closeImgDrawer);
+
+async function renderImgGrid() {
+  imgDrawerGrid.innerHTML = '';
+  imgDrawerCount.textContent = imgMeta.length;
+  if (imgMeta.length === 0) {
+    imgDrawerGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,0.3);padding:24px 0;font-size:13px;">还没有图片，点上面按钮导入吧～</div>';
+    return;
+  }
+  for (const m of imgMeta) {
+    const blob = await idbGet(m.thumbKey);
+    if (!blob) continue;
+    const url = URL.createObjectURL(blob);
+    const div = document.createElement('div');
+    div.className = 'img-drawer-item';
+    div.innerHTML = `<img src="${url}" alt=""><span class="rm">✕</span>`;
+    div.querySelector('.rm').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await idbDelete(m.thumbKey);
+      imgMeta = imgMeta.filter(x => x.id !== m.id);
+      saveImgMeta();
+      renderImgGrid();
+    });
+    imgDrawerGrid.appendChild(div);
+  }
+}
+
+function renderImgHistory() {
+  const imgHistoryList = document.getElementById('imgHistoryList');
+  imgHistoryList.innerHTML = '';
+  if (imgHistory.length === 0) {
+    imgHistoryList.innerHTML = '<div style="color:rgba(255,255,255,0.3);font-size:11px;padding:4px 0;">还没有记录</div>';
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'history-h-row';
+  imgHistory.forEach(h => {
+    const img = document.createElement('img');
+    img.alt = '';
+    idbGet(h.thumbKey).then(b => { if (b) img.src = URL.createObjectURL(b); });
+    row.appendChild(img);
+  });
+  imgHistoryList.appendChild(row);
+}
+
+// --- 导入 ---
+const imgFileInput = document.getElementById('imgFileInput');
+document.getElementById('imgImportBtn').addEventListener('click', () => imgFileInput.click());
+imgFileInput.addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  if (files.length === 0) return;
+  imgFileInput.value = '';
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    try {
+      const blob = await compressImage(f, 800);
+      const id = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      await idbPut(id, blob);
+      imgMeta.push({ id, name: f.name || '图片', thumbKey: id });
+    } catch (err) { console.warn('压缩失败', err); }
+  }
+  saveImgMeta();
+  renderImgGrid();
+});
+
+// 清空全部
+document.getElementById('imgClearBtn').addEventListener('click', async () => {
+  if (imgMeta.length === 0) return;
+  if (!await cqxConfirm(`确定清空全部 ${imgMeta.length} 张图片？此操作不可恢复。`)) return;
+  await idbClear();
+  imgMeta = []; saveImgMeta();
+  renderImgGrid();
+});
+
+// 清空历史
+document.getElementById('imgClearHistory').addEventListener('click', () => {
+  imgHistory = []; saveImgMeta(); renderImgHistory();
+});
+
+// --- 抽取 ---
+let imgRolling = false;
+document.getElementById('imgDrawBtn').addEventListener('click', async () => {
+  if (imgRolling) return;
+  if (imgMeta.length === 0) { await cqxAlert('先导入图片吧～'); return; }
+
+  const imgResult = document.getElementById('imgResult');
+  const imgResultTitle = document.getElementById('imgResultTitle');
+  const imgEmptyHint = document.getElementById('imgEmptyHint');
+  const imgSpinner = document.getElementById('imgSpinner');
+  const imgDrawBtn = document.getElementById('imgDrawBtn');
+
+  imgRolling = true; imgDrawBtn.disabled = true;
+
+  imgResult.style.display = 'none';
+  imgResultTitle.style.display = 'none';
+  imgEmptyHint.style.display = 'none';
+
+  const imgTreasure = document.getElementById('imgTreasure');
+  imgTreasure.classList.remove('open', 'shaking');
+  void imgTreasure.offsetWidth;
+  imgTreasure.classList.add('shaking');
+  playGoldSound();
+  imgSpinner.style.display = 'flex';
+
+  setTimeout(() => { imgTreasure.classList.remove('shaking'); imgTreasure.classList.add('open'); }, 1050);
+
+  setTimeout(async () => {
+    const pick = imgMeta[Math.floor(Math.random() * imgMeta.length)];
+    const blob = await idbGet(pick.thumbKey);
+    const url = URL.createObjectURL(blob);
+
+    imgSpinner.style.display = 'none';
+    imgResult.src = url;
+    imgResult.style.display = 'block';
+    imgResultTitle.textContent = pick.name;
+    imgResultTitle.style.display = 'block';
+
+    imgHistory.unshift({ id: Date.now() + '_' + pick.id, name: pick.name, thumbKey: pick.thumbKey, time: Date.now() });
+    if (imgHistory.length > 10) imgHistory.pop();
+    saveImgMeta(); renderImgHistory();
+    if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+
+    imgRolling = false; imgDrawBtn.disabled = false;
+  }, 1550);
+});
+
+renderImgGrid();
+renderImgHistory();
+
+// ============================================================
+// ===================== 抽签页 模式切换 ======================
+// ============================================================
+let currentLottMode = 'text';
+function switchLottMode(mode) {
+  currentLottMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  document.querySelectorAll('.lott-mode').forEach(m => {
+    const is = m.dataset.mode === mode;
+    m.style.display = is ? 'flex' : 'none';
+    if (is) { m.style.flexDirection = 'column'; m.style.flex = '1'; m.style.minHeight = '0'; m.style.overflow = 'hidden'; }
+  });
+  // 历史记录显隐
+  const textHist = document.querySelector('#page-lottery .lott-history:first-of-type');
+  const imgHistWrap = document.getElementById('imgHistoryRowWrap');
+  const lottClearBtn = document.getElementById('lottClearBtn');
+  const imgClearBtn = document.getElementById('imgClearHistory');
+  if (mode === 'text') {
+    textHist.style.display = ''; imgHistWrap.style.display = 'none';
+    lottClearBtn.style.display = ''; imgClearBtn.style.display = 'none';
+  } else {
+    textHist.style.display = 'none'; imgHistWrap.style.display = '';
+    lottClearBtn.style.display = 'none'; imgClearBtn.style.display = '';
+  }
+}
+document.querySelectorAll('.mode-tab').forEach(t => t.addEventListener('click', () => switchLottMode(t.dataset.mode)));
+// 首次初始化
+switchLottMode('text');
+</script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a2e">
+<title>抽取 - 骰子 & 抽签 & 转盘</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 60px 20px 40px;
+  }
+
+  .hero {
+    text-align: center;
+    max-width: 480px;
+    width: 100%;
+  }
+
+  .logo {
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 24px;
+    filter: drop-shadow(0 8px 24px rgba(233,69,96,0.3));
+  }
+
+  h1 {
+    font-size: 42px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #e94560, #ffd700);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-size: 16px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.6;
+    margin-bottom: 40px;
+  }
+
+  .features {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 48px;
+    flex-wrap: wrap;
+  }
+
+  .feature-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .feature-icon {
+    width: 52px;
+    height: 52px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+  }
+
+  .feature-label {
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+  }
+
+  .download-section {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 32px;
+    width: 100%;
+    max-width: 400px;
+    backdrop-filter: blur(10px);
+  }
+
+  .btn-download {
+    display: block;
+    width: 100%;
+    padding: 18px 24px;
+    background: linear-gradient(135deg, #e94560, #c73e54);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 14px;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 20px rgba(233,69,96,0.3);
+  }
+  .btn-download:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(233,69,96,0.4); }
+  .btn-download:active { transform: translateY(0); }
+
+  .btn-disabled {
+    background: rgba(255,255,255,0.12) !important;
+    box-shadow: none !important;
+    cursor: not-allowed;
+  }
+
+  .qr-section {
+    margin-top: 24px;
+    text-align: center;
+  }
+  .qr-label {
+    font-size: 14px;
+    color: rgba(255,255,255,0.6);
+    margin-bottom: 12px;
+  }
+  .qr-img {
+    width: 160px;
+    height: 160px;
+    border-radius: 12px;
+    background: #fff;
+    margin: 0 auto;
+    display: block;
+  }
+
+  .info {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+    margin-bottom: 8px;
+  }
+  .info-row span:last-child {
+    color: rgba(255,255,255,0.9);
+  }
+
+  .footer {
+    margin-top: auto;
+    padding-top: 48px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.4);
+    text-align: center;
+  }
+
+  @media (max-width: 380px) {
+    h1 { font-size: 34px; }
+    .download-section { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <img class="logo" src="icon.svg" alt="抽取">
+  <h1>抽取</h1>
+  <p class="subtitle">
+    一个轻量的随机选择工具<br>
+    骰子、抽签、转盘，随你用
+  </p>
+
+  <div class="features">
+    <div class="feature-item">
+      <div class="feature-icon">🎲</div>
+      <div class="feature-label">骰子</div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">📋</div>
+      <div class="feature-label">抽签</div>
+    </div>
+    <div class="feature-item">
+      <div class="feature-icon">🎯</div>
+      <div class="feature-label">转盘</div>
+    </div>
+  </div>
+
+  <div class="download-section">
+    <!-- ===== APK 下载链接，Release 创建后替换 ===== -->
+    <a id="apkLink" class="btn-download btn-disabled" href="#" onclick="return false;">
+      下载 APK（安卓）
+    </a>
+
+    <div class="qr-section">
+      <div class="qr-label">手机扫码下载</div>
+      <!-- ===== 二维码图片，Release 创建后替换 URL ===== -->
+      <img id="qrImg" class="qr-img" src="" alt="二维码">
+    </div>
+
+    <div class="info">
+      <div class="info-row">
+        <span>当前版本</span>
+        <span>v68</span>
+      </div>
+      <div class="info-row">
+        <span>文件大小</span>
+        <span>约 10.4 MB</span>
+      </div>
+      <div class="info-row">
+        <span>系统要求</span>
+        <span>Android 6.0+</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  © 2024 抽取 · Made with ❤️
+</div>
+
+<script>
+  // 你创建好 GitHub Release 后，把下面两个 URL 替换掉就行
+  // APK 下载直链: https://github.com/你的用户名/仓库名/releases/download/v68/抽取_v68.apk
+  // 二维码用这个生成: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=APK下载直链URL
+  const APK_URL = ""; // 🔴 填这里
+  const QR_URL  = ""; // 🔴 填这里
+
+  if (APK_URL) {
+    const link = document.getElementById('apkLink');
+    link.href = APK_URL;
+    link.classList.remove('btn-disabled');
+    link.removeAttribute('onclick');
+  }
+  if (QR_URL) {
+    document.getElementById('qrImg').src = QR_URL;
+  }
+</script>
+
+</body>
+</html>
