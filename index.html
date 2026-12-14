@@ -1145,7 +1145,7 @@ function renderWheel() {
     const largeArc = d > 180 ? 1 : 0;
     const path = document.createElementNS(svgNS, 'path');
     path.setAttribute('d',
-      `M 50 50 L ${p1.x.toFixed(3)} ${p1.y.toFixed(3)} A 50 50 0 ${largeArc} 1 ${p2.x.toFixed(3)} ${p2.y.toFixed(3)} Z`);
+      `M 50 50 L ${p1.x.toFixed(3)} ${p1.y.toFixed(3)} A 50 50 0 ${largeArc} 0 ${p2.x.toFixed(3)} ${p2.y.toFixed(3)} Z`);
     path.setAttribute('fill', o.color);
     svg.appendChild(path);
     v += d;
